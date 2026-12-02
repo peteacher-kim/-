@@ -790,26 +790,37 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     if (!text || (!force && (!prefs.on || !prefs.voice))) return;
     if (!synth || !window.SpeechSynthesisUtterance) { voiceIssue('이 브라우저는 음성 안내를 지원하지 않아요. 크롬이나 사파리로 열어 주세요.'); return; }
     clearTimeout(sayTimer);
-    const doSpeak = () => {
+    // 태블릿 음성 엔진이 실패하면(synthesis-failed 등) 설정을 낮춰 자동 재시도
+    //  1차: 고른 목소리·높이·속도 → 2차: 기기 기본 한국어 목소리 → 3차: 기본 목소리 + 보통 높이·속도
+    const doSpeak = (attempt = 0) => {
       try {
         const u = new SpeechSynthesisUtterance(text);
         u.lang = 'ko-KR';
-        if (koVoice) { const v = synth.getVoices().find(x => x.name === koVoice.name); if (v) u.voice = v; }
-        u.rate = prefs.rate; u.pitch = prefs.pitch;
+        if (attempt === 0 && koVoice) { const v = synth.getVoices().find(x => x.name === koVoice.name); if (v) u.voice = v; }
+        u.rate = attempt >= 2 ? 1 : prefs.rate; u.pitch = attempt >= 2 ? 1 : prefs.pitch;
         u.volume = Math.max(0, Math.min(1, prefs.voiceVol / 100));
-        let started = false;
+        let started = false, retried = false;
+        const retry = () => { if (retried) return false; retried = true; if (attempt < 2) { setTimeout(() => doSpeak(attempt + 1), 120); return true; } return false; };
         u.onstart = () => { started = true; };
         u.onend = () => { started = true; };
         u.onerror = e => {
+          const err = e.error || '';
+          if (/interrupted|canceled/.test(err)) { started = true; return; }
+          if (retry()) return;
           started = true;
-          if (!/interrupted|canceled/.test(e.error || '')) voiceIssue(`음성이 나오지 않았어요 (${e.error || '오류'}). 화면을 한 번 터치한 뒤 다시 눌러 보세요.`);
+          voiceIssue(err === 'synthesis-unavailable' || err === 'language-unavailable' || err === 'voice-unavailable'
+            ? '태블릿에 한국어 음성이 없어요. 기기 설정의 텍스트 음성 변환(TTS)에서 한국어 음성을 설치해 주세요.'
+            : `음성이 나오지 않았어요 (${err || '오류'}). 기기 설정의 텍스트 음성 변환(TTS) 엔진을 'Google 음성 서비스'로 바꿔 보세요.`);
         };
         if (synth.resume) synth.resume();
         synth.speak(u);
         setTimeout(() => {
-          if (!started && !synth.speaking) voiceIssue('음성이 나오지 않았어요. 기기의 텍스트 음성 변환(TTS) 설정과 한국어 음성을 확인해 주세요.');
+          if (!started && !synth.speaking && !retried) {
+            if (retry()) return;
+            voiceIssue('음성이 나오지 않았어요. 기기의 텍스트 음성 변환(TTS) 설정과 한국어 음성을 확인해 주세요.');
+          }
         }, 3500);
-      } catch (e) { voiceIssue('음성 안내를 시작하지 못했어요.'); }
+      } catch (e) { if (attempt < 2) doSpeak(attempt + 1); else voiceIssue('음성 안내를 시작하지 못했어요.'); }
     };
     const go = () => {
       if (synth.speaking || synth.pending) { synth.cancel(); setTimeout(doSpeak, 80); } else doSpeak();
