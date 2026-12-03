@@ -362,7 +362,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
 
   <section class="panel djbox" aria-label="DJ 턴테이블">
     <div class="dj-head">
-      <div class="dj-title"><span class="dj-disc" id="djDisc"></span>DJ 턴테이블 · 응원가 (<span id="djCount">21</span>곡)</div>
+      <div class="dj-title"><span class="dj-disc" id="djDisc"></span>DJ 턴테이블 · 응원가 (<span id="djCount">25</span>곡)</div>
       <button type="button" class="dj-loop" id="djLoopBtn">➡ 1회 재생</button>
       <button type="button" class="dj-stop" id="djStopBtn">⏹ 정지</button>
     </div>
@@ -522,16 +522,20 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     { title: '엘지(승리의 노래)', file: 'song8.mp3' },
     { title: '기아(외쳐라 최강기아)', file: 'song10.mp3' },
     { title: '기아(남행열차)', file: 'song11.mp3' },
+    { title: '기아(라인업송)', file: '기아(라인업송).mp3' },
     { title: '아파트(경기 뜨거울때)', file: 'song12.mp3' },
     // 안타송
     { title: '안타송(kt)', file: '안타송(kt).mp3' },
     { title: '안타송(기아)', file: '안타송(기아).mp3' },
     { title: '안타송(롯데)', file: '안타송(롯데).mp3' },
     { title: '안타송(삼성 풀카운트+안타우왕)', file: '안타송(삼성 풀카운트+안타우왕).mp3' },
+    { title: '안타송(붐샤카라카)', file: '안타송(붐샤카라카).mp3' },
     // 아웃송
     { title: '아웃송', file: 'song13.mp3' },
     { title: '아웃송(헤비머신건)', file: '아웃송(헤비머신건).mp3' },
-    { title: '아웃송(홀리몰리)', file: '아웃송(홀리몰리).mp3' }
+    { title: '아웃송(홀리몰리)', file: '아웃송(홀리몰리).mp3' },
+    { title: '아웃송(바이바이야)', file: '아웃송(바이바이야).mp3' },
+    { title: '아웃송(삐끼삐끼)', file: '아웃송(삐끼삐끼).mp3' }
   ].map(t => ({ ...t, name: t.file, file: './' + encodeURIComponent(t.file) }));
 
   // 오프라인 캐싱용 Service Worker 등록 (한 번 접속 후 인터넷 없이도 작동)
