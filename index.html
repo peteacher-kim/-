@@ -353,9 +353,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     <button class="act safe" type="button" data-a="safe">세이프<small>H</small></button>
     <button class="act hit" type="button" data-a="single">안타<small>A</small></button>
     <button class="act hit" type="button" data-a="double">2루타<small>D</small></button>
+    <button class="act hit" type="button" data-a="triple">3루타<small>T</small></button>
     <button class="act run" type="button" data-a="run">득점 +1<small>R</small></button>
     <button class="act minor" type="button" data-a="runMinus">득점 −1</button>
-    <button class="act minor change span2" type="button" data-a="change" id="changeBtn">공수 교대<small>C</small></button>
+    <button class="act minor change" type="button" data-a="change" id="changeBtn">공수 교대<small>C</small></button>
     <button class="act read" type="button" id="readBtn">스코어 읽어주기<small>V</small></button>
   </section>
 
@@ -378,7 +379,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   </section>
 </main>
 
-<footer class="hint">키보드: S 스트라이크 · O 아웃 · H 세이프 · A 안타 · D 2루타 · R 득점 · C 공수 교대 · 1·2·3 주자 · V 스코어 읽기 · Z 되돌리기 · M 소리 · Space DJ 정지</footer>
+<footer class="hint">키보드: S 스트라이크 · O 아웃 · H 세이프 · A 안타 · D 2루타 · T 3루타 · R 득점 · C 공수 교대 · 1·2·3 주자 · V 스코어 읽기 · Z 되돌리기 · M 소리 · Space DJ 정지</footer>
 
 <div class="sheet-wrap" id="finalWrap" hidden>
   <div class="sheet final">
@@ -728,6 +729,17 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     renderDjTracks();
   }
 
+  // 삼진 아웃 때 아웃송 중 하나를 무작위로 재생 (같은 곡이 연달아 나오지 않게)
+  let lastOutSong = -1;
+  function playOutSong() {
+    const outs = DJ_TRACKS.map((t, i) => /^아웃송/.test(t.title) ? i : -1).filter(i => i >= 0);
+    if (!outs.length) return;
+    const pool = outs.length > 1 ? outs.filter(i => i !== lastOutSong) : outs;
+    const idx = pool[Math.floor(Math.random() * pool.length)];
+    lastOutSong = idx;
+    if (djPlayingIdx === idx) stopDJ(false);
+    playDjTrack(idx);
+  }
   function playDjTrack(idx) {
     if (djPlayingIdx === idx) { stopDJ(true); return; }
     stopDJ(false);
@@ -857,19 +869,27 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     else { s.half = 0; s.inning++; s.line[0][s.inning - 1] = s.line[0][s.inning - 1] || 0; }
     if (inter()) s.bat = [0, 0];
   }
+  // 안타 1루 · 2루타 2루 · 3루타 3루(최대 3베이스). 주자는 밀려나는(포스) 경우에만 자동 진루,
+  // 앞이 비어 있는 주자는 제자리 — 더 간 주자는 베이스를 눌러 직접 옮겨요. 홈을 밟으면 자동 득점
   function hitBy(n) {
     if (s.halfDone) return null;
     const t = s.half, who = batterLabel(t, s.bat[t] % batN(t));
-    const nb = [false, false, false]; let runs = 0;
-    for (let i = 2; i >= 0; i--) if (s.bases[i]) { const d = i + n; if (d >= 3) runs++; else nb[d] = true; }
-    nb[n - 1] = true; s.bases = nb;
+    const nb = [false, false, false]; let runs = 0, last = n - 1;
+    nb[n - 1] = true;
+    for (let i = 0; i < 3; i++) if (s.bases[i]) {
+      const d = Math.max(i, last + 1);
+      if (d >= 3) runs++; else nb[d] = true;
+      last = d;
+    }
+    s.bases = nb;
     if (runs) addRun(runs);
-    const kind = n === 1 ? '안타' : '2루타';
+    const kind = ['안타', '2루타', '3루타'][n - 1];
     s.last = `<b>${kind}</b> · ${esc(who)} ${n}루${runs ? ` · <b>${runs}점 득점</b> ${total(0)} : ${total(1)}` : ''}`;
     say = `${kind}!`;
     finishBatter();
     return s.over ? 'win' : runs ? 'run' : 'hit';
   }
+
   function finishBatter() {
     const t = s.half, n = batN(t), cur = s.bat[t] % n;
     resetCount();
@@ -907,6 +927,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     out() { if (s.halfDone) return null; return doOut('아웃'); },
     single() { return hitBy(1); },
     double() { return hitBy(2); },
+    triple() { return hitBy(3); },
     safe() {
       if (s.halfDone) return null;
       s.last = `<b>세이프</b> · ${esc(batterLabel(s.half, s.bat[s.half] % batN(s.half)))} 출루`;
@@ -940,6 +961,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     if (snd === null) return;
     undoStack.push(snap); if (undoStack.length > 300) undoStack.shift();
     save(); render(); play(s.over && !wasOver ? 'win' : snd);
+    if (snd === 'strikeout' && !s.over && prefs.on) setTimeout(playOutSong, 500);
     if (s.over && !wasOver) {
       const a = total(0), h = total(1);
       say = `경기 종료! ${s.names[a > h ? 0 : 1]} 승리. ${a} 대 ${h}`;
@@ -1004,7 +1026,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     document.querySelectorAll('.base').forEach(b => b.setAttribute('aria-pressed', String(!!s.bases[+b.dataset.b])));
     document.querySelectorAll('.ctrls [data-a]').forEach(b => {
       const a = b.dataset.a;
-      b.disabled = (s.over && a !== 'runMinus') || (s.halfDone && ['strike', 'out', 'safe', 'single', 'double'].includes(a));
+      b.disabled = (s.over && a !== 'runMinus') || (s.halfDone && ['strike', 'out', 'safe', 'single', 'double', 'triple'].includes(a));
     });
     $('changeBtn').classList.toggle('ready', s.halfDone && !s.over);
     renderBatting();
@@ -1566,7 +1588,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     try { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {}
   };
   document.addEventListener('fullscreenchange', () => { $('fsBtn').textContent = document.fullscreenElement ? '창 모드' : '전체화면'; });
-  const KEYS = { s: 'strike', o: 'out', h: 'safe', a: 'single', d: 'double', r: 'run', c: 'change' };
+  const KEYS = { s: 'strike', o: 'out', h: 'safe', a: 'single', d: 'double', t: 'triple', r: 'run', c: 'change' };
   document.addEventListener('keydown', e => {
     if (!sheet.hidden) { if (e.key === 'Escape') closeSheet(); return; }
     if (e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
