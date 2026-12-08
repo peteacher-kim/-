@@ -158,6 +158,8 @@ button:disabled { opacity: .35; cursor: not-allowed; }
 .act.safe { --k: var(--lamp-b); }
 .act.hit { --k: #5cc8ff; }
 .act.span2 { grid-column: span 2; }
+.act.wide { grid-column: 1 / -1; }
+.act.hr { --k: #ff8a3d; background: color-mix(in srgb, #ff8a3d 28%, var(--board-2)); }
 .act.change.ready { --k: var(--amber); border-width: 3px; animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { background: color-mix(in srgb, var(--amber) 42%, var(--board-2)); } }
 .act.run { --k: var(--amber); background: var(--amber); color: #1d1600; }
@@ -354,9 +356,10 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     <button class="act hit" type="button" data-a="single">안타<small>A</small></button>
     <button class="act hit" type="button" data-a="double">2루타<small>D</small></button>
     <button class="act hit" type="button" data-a="triple">3루타<small>T</small></button>
+    <button class="act hr" type="button" data-a="homerun">홈런<small>4</small></button>
     <button class="act run" type="button" data-a="run">득점 +1<small>R</small></button>
     <button class="act minor" type="button" data-a="runMinus">득점 −1</button>
-    <button class="act minor change" type="button" data-a="change" id="changeBtn">공수 교대<small>C</small></button>
+    <button class="act minor change wide" type="button" data-a="change" id="changeBtn">공수 교대<small>C</small></button>
     <button class="act read" type="button" id="readBtn">스코어 읽어주기<small>V</small></button>
   </section>
 
@@ -379,7 +382,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
   </section>
 </main>
 
-<footer class="hint">키보드: S 스트라이크 · O 아웃 · H 세이프 · A 안타 · D 2루타 · T 3루타 · R 득점 · C 공수 교대 · 1·2·3 주자 · V 스코어 읽기 · Z 되돌리기 · M 소리 · Space DJ 정지</footer>
+<footer class="hint">키보드: S 스트라이크 · O 아웃 · H 세이프 · A 안타 · D 2루타 · T 3루타 · 4 홈런 · R 득점 · C 공수 교대 · 1·2·3 주자 · V 스코어 읽기 · Z 되돌리기 · M 소리 · Space DJ 정지</footer>
 
 <div class="sheet-wrap" id="finalWrap" hidden>
   <div class="sheet final">
@@ -932,6 +935,18 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     single() { return hitBy(1); },
     double() { return hitBy(2); },
     triple() { return hitBy(3); },
+    homerun() {
+      // 홈런: 타자와 루상의 모든 주자가 홈인 (스탠드·스탠드 지붕 직격)
+      if (s.halfDone) return null;
+      const t = s.half, who = batterLabel(t, s.bat[t] % batN(t));
+      const runs = 1 + s.bases.filter(Boolean).length;
+      s.bases = [false, false, false];
+      addRun(runs);
+      s.last = `<b>홈런!</b> · ${esc(who)} · <b>${runs}점 득점</b> ${total(0)} : ${total(1)}`;
+      say = runs > 1 ? `홈런! ${runs}점!` : '홈런!';
+      finishBatter();
+      return s.over ? 'win' : 'homerun';
+    },
     safe() {
       if (s.halfDone) return null;
       s.last = `<b>세이프</b> · ${esc(batterLabel(s.half, s.bat[s.half] % batN(s.half)))} 출루`;
@@ -1030,7 +1045,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     document.querySelectorAll('.base').forEach(b => b.setAttribute('aria-pressed', String(!!s.bases[+b.dataset.b])));
     document.querySelectorAll('.ctrls [data-a]').forEach(b => {
       const a = b.dataset.a;
-      b.disabled = (s.over && a !== 'runMinus') || (s.halfDone && ['strike', 'out', 'safe', 'single', 'double', 'triple'].includes(a));
+      b.disabled = (s.over && a !== 'runMinus') || (s.halfDone && ['strike', 'out', 'safe', 'single', 'double', 'triple', 'homerun'].includes(a));
     });
     $('changeBtn').classList.toggle('ready', s.halfDone && !s.over);
     renderBatting();
@@ -1592,7 +1607,7 @@ body.dragging, body.dragging * { cursor: grabbing !important; }
     try { if (document.fullscreenElement) document.exitFullscreen?.(); else document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) {}
   };
   document.addEventListener('fullscreenchange', () => { $('fsBtn').textContent = document.fullscreenElement ? '창 모드' : '전체화면'; });
-  const KEYS = { s: 'strike', o: 'out', h: 'safe', a: 'single', d: 'double', t: 'triple', r: 'run', c: 'change' };
+  const KEYS = { s: 'strike', o: 'out', h: 'safe', a: 'single', d: 'double', t: 'triple', '4': 'homerun', r: 'run', c: 'change' };
   document.addEventListener('keydown', e => {
     if (!sheet.hidden) { if (e.key === 'Escape') closeSheet(); return; }
     if (e.target.closest('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return;
